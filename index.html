@@ -560,11 +560,23 @@ function resolveWs2ResponseJson(response) {
 function resolveWs2ResponseXml(response) {
   return response.text()
     .then(body => {
+      if (response.status !== 200) {
+        throw new Error(`MusicBrainz returned HTTP ${response.status}`);
+      }
+
       let parser = new DOMParser();
       let doc = parser.parseFromString(body, "application/xml");
       let firstChild = doc.firstElementChild;
       if (firstChild.nodeName == "parseerror" && firstChild.namespaceURI == "http://www.mozilla.org/newlayout/xml/parsererror.xml") {
-        return Promise.reject(new Error(firstChild.textContent));
+        throw new Error(firstChild.textContent);
+      }
+
+      let message = doc.querySelector("metadata > message > text");
+      if (!message || message.parentElement.parentElement !== firstChild) {
+        throw new Error("XML response has unexpected format");
+      }
+      if (message.textContent.trim() !== "OK") {
+        throw new Error(`Request failed with message: ${message.textContent}`);
       }
       return doc;
     });
